@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--@head-->
+<title>Obsign docs: how sealed orders work</title>
+<meta name="description" content="How Obsign seals limit and take-profit orders with ML-KEM-768 + X25519, how the contract binds a fill to the sealed terms, the keeper's role, gas, known leaks and limits.">
+<meta property="og:title" content="Obsign docs">
+<!--@css-->
+<style>
+.doc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 5vw; padding-block: 0 96px; }
+.doc aside nav { position: sticky; top: 88px; display: grid; gap: 0; font-size: 11px; letter-spacing: .12em; padding-top: 48px; }
+.doc aside a { text-decoration: none; color: var(--fg-2); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.doc aside a:hover { color: var(--fg); }
+.doc article { max-width: 760px; padding-top: 8px; }
+.doc .lead { font-size: 13px; color: var(--fg-2); margin: 40px 0 0; }
+.doc h2 { font-size: clamp(40px, 4vw, 60px); margin: 72px 0 18px; padding-top: 16px; border-top: 1px solid var(--line-2); scroll-margin-top: 80px; }
+.doc h3 { font-family: var(--mono); font-style: normal; font-weight: 500; font-size: 13px; letter-spacing: .1em; margin: 30px 0 8px; }
+.doc p, .doc li { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: 16.5px; line-height: 1.68; color: var(--fg-2); }
+.doc strong { color: var(--fg); font-weight: 600; }
+.doc pre { background: rgba(0, 0, 0, .22); border: 1px solid var(--line); padding: 16px; overflow-x: auto; font-size: 12px; line-height: 1.6; color: var(--fg-2); }
+.doc code { color: var(--fg); text-transform: none; font-size: .86em; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 16px 0; }
+.doc th { text-align: left; font-weight: 400; color: var(--fg-3); font-size: 10.5px; letter-spacing: .12em; border-bottom: 1px solid var(--line-2); padding: 0 12px 8px 0; }
+.doc td { border-bottom: 1px solid var(--line); padding: 11px 12px 11px 0; color: var(--fg-2); vertical-align: top; }
+.doc td:first-child { white-space: nowrap; color: var(--fg); }
+.doc td.n { font-size: 12px; text-align: right; white-space: nowrap; }
+.note { border-left: 1px solid var(--gold); padding: 4px 0 4px 16px; margin: 18px 0; }
+@media (max-width: 900px) { .doc { grid-template-columns: 1fr; } .doc aside { display: none; } }
+
+.phead.plate .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 34ch) 190px; }
+.phead.plate figure { margin: 0; grid-row: 1 / span 2; grid-column: 3; }
+.phead.plate figure img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.phead.plate figure figcaption { font-size: 10px; letter-spacing: .12em; color: var(--fg-3); margin-top: 8px; }
+@media (max-width: 1000px) { .phead.plate .wrap { grid-template-columns: minmax(0, 1fr) 150px; } .phead.plate figure { grid-column: 2; grid-row: 1; } .phead.plate p { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<!--@nav-->
+<header class="phead plate">
+  <div class="wrap">
+    <h1>How a seal works</h1>
+    <p>A contract, a seal format and a keeper. What each one does, what it cannot do, what still leaks, and the gas it costs.</p>
+    <figure><picture><source type="image/avif" srcset="/img/o/plate-3-480.avif 480w, /img/o/plate-3-770.avif 770w" sizes="(max-width: 900px) 92vw, 420px"><img src="/img/o/plate-3-770.webp" srcset="/img/o/plate-3-480.webp 480w, /img/o/plate-3-770.webp 770w" sizes="(max-width: 900px) 92vw, 420px" width="770" height="770" alt="A small figure in a stream of golden particles" decoding="async"></picture><figcaption>Plate: the reading table</figcaption></figure>
+  </div>
+</header>
+<main id="main" class="wrap doc">
+  <aside><nav aria-label="Docs">
+    <a href="#overview">Overview</a><a href="#seal">The seal</a><a href="#bind">The commitment</a><a href="#fill">The fill</a><a href="#keeper">The keeper</a><a href="#leaks">What still leaks</a><a href="#limits">Known limits</a><a href="#gas">Gas</a><a href="#api">Contract API</a><a href="#run">Run it locally</a><!--@token--><a href="#token">Token and fee</a><!--@else--><a href="#reserve">The reserve</a><!--@/token--><a href="#status">What is live</a>
+  </nav></aside>
+  <article>
+    <p class="lead">Obsign is a contract, a seal format and a keeper. You deposit into a balance, seal the order terms in your browser, and place only a commitment and a ciphertext on-chain. The keeper opens the seal, watches the pool, and fills when your limit is met. The contract executes only the terms you sealed.</p>
+
+    <h2 id="overview">Overview</h2>
+    <table><thead><tr><th scope="col">Order type</th><th scope="col">Condition the contract enforces</th><th scope="col">Status</th></tr></thead><tbody>
+      <tr><td>Limit buy</td><td>USDG in, stock tokens out at least <code>minOut</code> after the fee</td><td>works on the fork</td></tr>
+      <tr><td>Limit sell</td><td>Stock tokens in, USDG out at least <code>minOut</code> after the fee</td><td>works on the fork</td></tr>
+      <tr><td>Take-profit</td><td>Same check as a limit sell, set above the market</td><td>works on the fork</td></tr>
+      <tr><td>Stop-loss</td><td>Needs a trusted price oracle: a stop fills below the market, which a minimum-output check cannot express</td><td>planned</td></tr>
+    </tbody></table>
+
+    <h2 id="seal">The seal</h2>
+    <p>The browser encrypts the terms to the keeper's public key with a <strong>hybrid KEM</strong>: ML-KEM-768 (FIPS 203) and X25519. Both shared secrets feed the key, so the seal holds unless both are broken.</p>
+    <pre>ikm   = ss_mlkem || ss_x25519
+info  = "obsign/seal/v1" || ct_mlkem || epk_x25519 || pk_mlkem || pk_x25519
+key   = HKDF-SHA256(ikm, salt = "obsign-v1", info, 32 bytes)
+aad   = "obsign:" || chainId (8 bytes) || contract (20 bytes)
+blob  = 0x01 || epk (32) || ct_mlkem (1088) || nonce (24) || XChaCha20-Poly1305(terms) (288 + 16)
+      = 1,449 bytes</pre>
+    <p>The plaintext is the ABI encoding of <code>owner, pool, tokenIn, tokenOut, amountIn, minOut, expiry, kind, salt</code>. The AEAD binds the blob to one chain and one contract, so it cannot be replayed into another deployment. Libraries: <code>@noble/post-quantum</code>, <code>@noble/curves</code>, <code>@noble/hashes</code>, <code>@noble/ciphers</code>. <a href="/verify#seal">The NIST ML-KEM-768 vectors run on /verify.</a></p>
+    <h3>Why post-quantum here</h3>
+    <p>Ciphertexts on a public chain are kept forever. Anyone can record them now and try to decrypt them once a large quantum computer exists ("harvest now, decrypt later"). ML-KEM is designed to resist that. Your wallet signatures are still ECDSA, as on every EVM chain today, so we call this <strong>post-quantum sealed orders</strong> and never quantum-proof trading.</p>
+
+    <h2 id="bind">The commitment</h2>
+    <pre>commit = keccak256(abi.encode(block.chainid, address(this), owner, pool, tokenIn, tokenOut,
+                              amountIn, minOut, expiry, kind, salt))</pre>
+    <p><code>place(commitment, ciphertext, expiry)</code> stores the commitment and emits the ciphertext in an event; the contract never reads the ciphertext. A fill must present terms and salt that hash to the stored commitment. The browser computes the same bytes (shared test vector <code>0x93a50c22...80e1</code> in both test suites).</p>
+
+    <h2 id="fill">The fill</h2>
+    <ol>
+      <li>Checks: order open, not expired, terms owner and expiry equal the stored order, commitment matches.</li>
+      <li>The pool must be the Uniswap V3 factory's pool for its own token pair and fee, and the terms' tokens must be exactly that pair.</li>
+      <li>The owner's balance of <code>tokenIn</code> must cover <code>amountIn</code>; it is debited.</li>
+      <li>One exact-input swap through that pool. Only that pool may call the swap callback, and only during this fill.</li>
+      <li>10 bps of the output goes to the Reserve; the rest must be at least <code>minOut</code>, or the whole fill reverts.</li>
+      <li>Proceeds go to the owner. Unswapped input (a pool that runs out of range) goes back to the owner's balance.</li>
+    </ol>
+    <p>Anyone holding the plaintext can call <code>fill</code>. That is safe because the terms decide everything that matters. In practice only the keeper and you know the plaintext, until you reveal it.</p>
+
+    <h2 id="keeper">The keeper</h2>
+    <p>The keeper holds the ML-KEM/X25519 secret key, generated locally and never committed. It reads new orders, opens each seal, gets an exact quote from the live pool (ticks read on-chain, swap math simulated), and fills when the quote meets the sealed minimum. It logs every decision: a public log with only the order id and the action, and a private log with the numbers.</p>
+    <div class="note"><p><strong>What you trust the keeper with:</strong> your terms, once it opens them, and timing. It could fill late (still at your limit or better) or not at all. It cannot fill worse than your limit, change the size or pay anyone else. If it stalls, cancel, or call <code>reveal</code> so any keeper can fill.</p></div>
+
+    <h2 id="leaks">What still leaks</h2>
+    <ul>
+      <li><strong>Deposits.</strong> A deposit shows the token and how much your balance grows. Balances are per user, not per order, so one order's size is not exposed. Round deposits (500, 1,000, 2,000) help.</li>
+      <li><strong>Timing.</strong> That you placed an order, when, and its expiry are public.</li>
+      <li><strong>The fill.</strong> When an order fills, the swap and amounts are public, as any trade is.</li>
+      <li><strong>Revealed orders.</strong> Reveal publishes the terms on purpose.</li>
+    </ul>
+
+    <h2 id="limits">Known limits</h2>
+    <ul>
+      <li><strong>Thin pools.</strong> Some stock-token pools hold a few thousand dollars. A fill moves the price; the contract still refuses anything below your limit, so a thin pool means waiting.</li>
+      <li><strong>Stock-token hours.</strong> Pool prices move with whatever liquidity is there, including when US markets are closed.</li>
+      <li><strong>One keeper key.</strong> v1 seals to one keeper. More keepers with their own keys are planned.</li>
+      <li><strong>No audit yet.</strong> The contracts have tests, including fork tests against the real pools, and no external audit.</li>
+    </ul>
+
+    <h2 id="gas">Gas</h2>
+    <p>Measured on the local fork of Robinhood Chain (real pools, real tokens) and in <code>forge test --gas-report</code>.</p>
+    <table><thead><tr><th scope="col">Call</th><th scope="col" class="n">Gas</th><th scope="col">Where</th></tr></thead><tbody>
+      <tr><td>Deploy SealedOrders</td><td class="n">1,869,639</td><td>fork and forge</td></tr>
+      <tr><td>place, 1,449-byte ciphertext</td><td class="n">110,680 to 127,840</td><td>fork (the first order costs more)</td></tr>
+      <tr><td>deposit</td><td class="n">59,186 to 107,822</td><td>fork (first deposit of a token costs more)</td></tr>
+      <tr><td>fill, QQQ through the real pool</td><td class="n">246,442 to 251,246</td><td>fork, two separate runs</td></tr>
+      <tr><td>cancel</td><td class="n">25,844 to 30,145</td><td>forge</td></tr>
+      <tr><td>reveal</td><td class="n">28,626 to 39,737</td><td>forge</td></tr>
+      <tr><td>withdraw</td><td class="n">43,904 to 72,103</td><td>forge and fork</td></tr>
+    </tbody></table>
+    <p>Live numbers for every fork transaction are on <a href="/verify#fills">/verify</a>.</p>
+
+    <h2 id="api">Contract API</h2>
+    <pre>deposit(token, amount)                     // into your balance
+withdraw(token, amount)                    // anytime, open orders are not locked
+place(commitment, ciphertext, expiry) -> id
+cancel(id)                                 // owner only
+reveal(id, terms, salt)                    // owner only, then anyone can fill
+fill(id, terms, salt) -> net               // anyone with the plaintext
+commit(terms, salt) view -> bytes32
+orders(id) view, orderCount() view, balanceOf(user, token) view
+
+event Placed(id, owner, commitment, expiry, ciphertext)
+event Filled(id, filler, tokenIn, tokenOut, amountIn, amountOut, fee)</pre>
+
+    <h2 id="run">Run it locally</h2>
+    <pre>npm install
+cd contracts && forge build && cd ..
+npm start            # 127.0.0.1:5490: site, live reads, read-only proxy :5492,
+                     # anvil fork :5491, contracts, keeper, demo orders
+npm test             # seal, commitment, keeper, adapters, NIST vectors
+npm run forge        # unit tests; fork tests need FORK_RPC=http://127.0.0.1:5492</pre>
+    <p>Mainnet is only read. The relay refuses to talk to anything but the local anvil, and the mainnet proxy refuses transactions.</p>
+
+<!--@token-->
+    <h2 id="token">Token and fee</h2>
+    <p>10 bps of every fill goes to a Reserve contract. The plan is that the reserve buys back and burns $OBSIGN; the buyback is planned until the contracts are live. The Reserve can only send funds to a buyback contract that its steward sets once. The $OBSIGN contract address will be posted here and on X when it exists.</p>
+<!--@else-->
+    <h2 id="reserve">The reserve</h2>
+    <p>10 bps of every fill goes to a Reserve contract. What the reserve does with it is announced at launch. Until then nothing can move funds out of it: the Reserve can only send funds to one destination contract, which its steward sets once and can never change.</p>
+<!--@/token-->
+
+    <h2 id="status">What is live</h2>
+    <table><thead><tr><th scope="col">Piece</th><th scope="col">State</th></tr></thead><tbody>
+      <tr><td>Pool prices, liquidity, block number</td><td>Live, read from Robinhood Chain mainnet</td></tr>
+      <tr><td>Seal in the browser</td><td>Works</td></tr>
+      <tr><td>Contracts, relay, keeper fills</td><td>Local fork of Robinhood Chain with the real pools</td></tr>
+      <tr><td>Mainnet contracts</td><td>Not deployed</td></tr>
+      <tr><td>Stop-loss, fill alerts on Telegram, more keepers</td><td>Planned</td></tr>
+    </tbody></table>
+
+    <h2 id="logos">Stock logos</h2>
+    <p>Company and fund logos next to each stock token are stored on this site and only identify the stock, as finance apps do. The logos belong to their owners. Tokens without a logo show their ticker on a plain badge.</p>
+  </article>
+</main>
+<!--@foot-->
+</body>
+</html>

@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
+const V = JSON.parse(fs.readFileSync(new URL("../web/data/mlkem768-vectors.json", import.meta.url)));
+const eq = (a, b) => assert.equal(bytesToHex(a).toUpperCase(), b.toUpperCase());
+test("NIST ACVP ML-KEM-768 keyGen vectors", () => { for (const t of V.keyGen) { const k = ml_kem768.keygen(hexToBytes(t.d + t.z)); eq(k.publicKey, t.ek); eq(k.secretKey, t.dk); } });
+test("NIST ACVP ML-KEM-768 encapsulation vectors", () => { for (const t of V.encap) { const r = ml_kem768.encapsulate(hexToBytes(t.ek), hexToBytes(t.m)); eq(r.cipherText, t.c); eq(r.sharedSecret, t.k); } });
+test("NIST ACVP ML-KEM-768 decapsulation vectors", () => { for (const t of V.decap) eq(ml_kem768.decapsulate(hexToBytes(t.c), hexToBytes(t.dk)), t.k); });

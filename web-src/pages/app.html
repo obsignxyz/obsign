@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--@head-->
+<link rel="preload" href="/fonts/sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/mono-500.woff2" as="font" type="font/woff2" crossorigin>
+<title>Obsign app: seal an order on the local fork</title>
+<meta name="description" content="A dashboard to seal limit and take-profit orders for Robinhood stock tokens in your browser with ML-KEM-768 and X25519, place them on the local fork demo, and follow them until they fill.">
+<meta property="og:title" content="Obsign app: seal an order">
+<!--@css-->
+<style>
+/* /app = a dashboard in the same editorial system: charcoal + grain, mono, italic caps titles, cream buttons.
+   Sidebar (bottom tab bar on phones), top bar, one view at a time (hash routed). */
+body.dash { font-size: 13px; }
+/* caps come from the body, as on every page; prose, numbers and inputs opt out */
+[data-k="acctShort"], .num, .vh p, .callout p, .empty p, dialog p, .done-box ol, .tip::after, .hex, input, .tbl .terms small, .toks .sym small, .tcard small { text-transform: none; }
+.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100dvh; }
+.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; border-right: 1px solid var(--line); padding: 20px 14px 18px; background: rgba(12, 12, 11, .55); }
+.side .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 22px; text-decoration: none; font-family: var(--display); font-size: 20px; letter-spacing: .02em; }
+.side .brand .mark { width: 22px; height: 22px; }
+.side .brand small { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--fg-3); }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.nv { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; text-decoration: none; color: var(--fg-2); font-size: 11.5px; letter-spacing: .12em; border: 1px solid transparent; transition: background-color 160ms ease, color 160ms ease; }
+.nv svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.4; }
+.nv:hover { color: var(--fg); background: rgba(236, 230, 218, .04); }
+.nv[aria-current="page"] { color: var(--fg); border-color: var(--line-2); background: rgba(236, 230, 218, .06); }
+.nv[aria-current="page"] svg { stroke: var(--gold-2); }
+.nv .count { margin-left: auto; font-size: 10px; color: var(--fg-3); }
+.side .foot { margin-top: auto; display: grid; gap: 6px; font-size: 10.5px; letter-spacing: .1em; color: var(--fg-3); padding: 0 10px; }
+.side .foot a { text-decoration: none; display: block; padding: 4px 0; min-height: 24px; } .side .foot a:hover { color: var(--fg); }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-height: 60px; padding: 10px clamp(16px, 2.6vw, 36px); border-bottom: 1px solid var(--line); background: rgba(21, 20, 19, .86); backdrop-filter: blur(10px); }
+.pill { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 1px solid var(--line-2); font-size: 10.5px; letter-spacing: .1em; color: var(--fg-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.net { border-color: rgba(194, 58, 50, .6); color: #e7c2bb; }
+.pill.net::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red-2); box-shadow: 0 0 0 3px rgba(194, 58, 50, .2); }
+.pill button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-3); font-size: 10px; letter-spacing: .1em; }
+.pill button:hover { color: var(--fg); }
+.top .grow { flex: 1; }
+.top .bal b { color: var(--fg); font-weight: 400; }
+.view { padding: clamp(22px, 3vw, 40px) clamp(16px, 2.6vw, 36px) 80px; max-width: 1280px; }
+.view[hidden] { display: none; }
+.vh { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.vh h1 { font-size: clamp(40px, 4.4vw, 64px); }
+.vh p { margin: 8px 0 0; color: var(--fg-2); max-width: 64ch; font-family: var(--sans); font-size: 14px; }
+.demo-note { font-size: 10.5px; letter-spacing: .12em; color: #e7b3ab; }
+.card { border: 1px solid var(--line); background: rgba(236, 230, 218, .025); padding: 18px; }
+.card h2 { font-family: var(--mono); font-style: normal; font-weight: 500; font-size: 12px; letter-spacing: .14em; color: var(--fg-2); margin: 0 0 14px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.card h2 small { font-weight: 400; color: var(--fg-3); font-size: 10.5px; }
+/* overview */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.stat .k { font-size: 10.5px; letter-spacing: .14em; color: var(--fg-3); display: flex; justify-content: space-between; }
+.stat b { display: block; font-family: var(--title); font-style: italic; font-weight: 600; font-size: clamp(36px, 3.4vw, 52px); line-height: 1; margin: 14px 0 8px; font-variant-numeric: lining-nums tabular-nums; }
+.stat small { display: block; font-size: 11px; color: var(--fg-3); min-height: 1.6em; }
+.callout { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; border: 1px solid rgba(184, 145, 63, .45); background: linear-gradient(90deg, rgba(184, 145, 63, .1), rgba(184, 145, 63, .02)); padding: 18px 20px; margin-bottom: 14px; }
+.callout h2 { font-size: 30px; margin: 0 0 6px; }
+.callout p { margin: 0; color: var(--fg-2); font-family: var(--sans); font-size: 14px; max-width: 60ch; }
+.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.feed { list-style: none; margin: 0; padding: 0; min-height: 540px; }
+#top-toks { display: table-row-group; } .toks { min-height: 500px; }
+.feed li { display: grid; grid-template-columns: 74px 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.feed time { color: var(--fg-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.feed .ev b { font-weight: 500; }
+.feed .ev small { color: var(--fg-3); }
+.feed a { color: var(--fg-3); font-size: 11px; }
+.ico { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 50%; font-size: 11px; color: var(--fg-2); }
+.ico.f { border-color: var(--gold); color: var(--gold-2); } .ico.c { color: var(--fg-3); } .ico.r { border-color: rgba(194, 58, 50, .6); color: #e7b3ab; }
+.toks { width: 100%; border-collapse: collapse; }
+.toks td { padding: 9px 0; border-top: 1px solid var(--line); vertical-align: middle; }
+.toks .sym { display: flex; align-items: center; gap: 10px; }
+.toks .sym b { display: block; font-weight: 500; font-size: 12.5px; } .toks .sym small { display: block; color: var(--fg-3); font-size: 11px; max-width: 18ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r { text-align: right; } .num { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.toks .liq { color: var(--fg-3); font-size: 11px; }
+/* wizard */
+.prog { margin-bottom: 22px; }
+.prog ol { list-style: none; margin: 0 0 10px; padding: 0; display: flex; gap: 10px; }
+.prog ol li { flex: 1 1 0; }
+.prog li { font-size: 11px; letter-spacing: .12em; color: var(--fg-3); display: flex; gap: 8px; align-items: center; }
+.prog li span { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 50%; font-size: 10px; }
+.prog li.on { color: var(--fg); } .prog li.on span { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.prog li.done span { border-color: var(--gold); color: var(--gold-2); }
+.prog .track { height: 2px; background: var(--line); position: relative; overflow: hidden; }
+.prog .track i { position: absolute; inset: 0 auto 0 0; width: 33.3%; background: var(--gold-2); transition: width 400ms var(--ease); }
+.step[hidden] { display: none; }
+.find { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.find input { flex: 1 1 260px; }
+input[type="search"], input.in, .find input { height: 44px; background: rgba(236, 230, 218, .03); border: 1px solid var(--line-2); color: var(--fg); font: inherit; font-size: 14px; padding: 0 14px; border-radius: 0; text-transform: none; }
+input.in:focus-visible, .find input:focus-visible { outline: none; border-color: var(--gold); }
+.chip { height: 34px; padding: 0 12px; border: 1px solid var(--line-2); background: none; color: var(--fg-2); font-size: 11px; letter-spacing: .1em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.chip:hover { color: var(--fg); border-color: var(--fg-3); }
+.chip[aria-pressed="true"], .chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.tcard { position: relative; }
+.tcard > button.pick { width: 100%; text-align: left; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 14px; border: 1px solid var(--line); background: rgba(236, 230, 218, .025); color: var(--fg); cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, transform 160ms var(--ease); }
+.tcard > button.pick:hover { border-color: var(--line-2); background: rgba(236, 230, 218, .05); }
+.tcard > button.pick:active { transform: scale(.98); }
+.tcard .tk { grid-row: span 2; }
+.tcard b { font-weight: 500; font-size: 13px; letter-spacing: .04em; }
+.tcard small { color: var(--fg-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcard .px { grid-column: 1 / -1; display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
+.tcard .px span:last-child { color: var(--fg-3); font-size: 11px; }
+.tcard .star { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; color: var(--fg-3); cursor: pointer; font-size: 15px; }
+.tcard .star[aria-pressed="true"] { color: var(--gold-2); }
+.tcard .star:hover { color: var(--fg); }
+.picked { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--line); margin-bottom: 16px; }
+.picked b { font-size: 15px; font-weight: 500; } .picked small { display: block; color: var(--fg-3); font-size: 11px; }
+.picked .big { margin-left: auto; text-align: right; }
+.picked .big b { font-family: var(--title); font-style: italic; font-weight: 600; font-size: 40px; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.tabs { display: flex; border: 1px solid var(--line-2); margin-bottom: 18px; }
+.tabs button { flex: 1; height: 44px; background: none; border: 0; color: var(--fg-2); font-size: 11.5px; letter-spacing: .12em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.tabs button + button { border-left: 1px solid var(--line-2); }
+.tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
+.setgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.fld { margin-bottom: 18px; }
+.fld > label, .fld > .lab { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; letter-spacing: .14em; color: var(--fg-3); margin-bottom: 8px; }
+.fld .in { width: 100%; font-size: 18px; font-variant-numeric: tabular-nums; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+input[type="range"] { width: 100%; margin: 12px 0 2px; accent-color: #d9b66a; height: 24px; }
+.chart { border: 1px solid var(--line); padding: 12px 12px 8px; margin-bottom: 18px; }
+.chart svg { display: block; width: 100%; height: 170px; }
+.chart .cap { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--fg-3); letter-spacing: .08em; }
+.sentence { font-family: var(--title); font-style: italic; font-weight: 600; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.15; margin: 6px 0 12px; text-wrap: balance; }
+.sentence em { font-style: normal; color: var(--gold-2); }
+.qline { font-size: 12px; color: var(--fg-2); padding: 10px 0 10px 14px; border-left: 1px solid var(--gold); margin: 0 0 18px; line-height: 1.7; }
+.warn { color: #e7a08f; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.split ul { list-style: none; margin: 0; padding: 0; }
+.split li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.split li span:first-child { color: var(--fg-3); }
+.split li span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.split .pub { border-color: rgba(194, 58, 50, .45); } .split .priv { border-color: rgba(184, 145, 63, .45); }
+.scramble { font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--fg-2); min-height: 6.8em; word-break: break-all; border: 1px solid var(--line); padding: 14px; margin-bottom: 14px; white-space: pre-wrap; }
+.scramble.ct { color: var(--gold-2); }
+.plist { list-style: none; margin: 0 0 16px; padding: 0; font-size: 12px; }
+.plist li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.plist li span:last-child { margin-left: auto; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.done-box { border: 1px solid rgba(184, 145, 63, .55); padding: 22px; background: linear-gradient(180deg, rgba(184, 145, 63, .08), transparent); }
+.done-box h2 { font-size: 40px; margin-bottom: 10px; }
+.done-box ol { margin: 14px 0 18px; padding-left: 20px; font-family: var(--sans); font-size: 14px; color: var(--fg-2); line-height: 1.7; }
+/* tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tbl th { text-align: left; font-weight: 400; font-size: 10.5px; letter-spacing: .14em; color: var(--fg-3); padding: 0 12px 10px 0; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+.tbl td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr.mine td { background: linear-gradient(90deg, rgba(184, 145, 63, .07), transparent 60%); }
+.tbl .id { font-family: var(--title); font-style: italic; font-weight: 600; font-size: 24px; line-height: 1; }
+.tbl .terms { font-size: 12px; } .tbl .terms small { display: block; color: var(--fg-3); font-size: 10.5px; margin-top: 3px; }
+.tbl .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.tbl .acts button { height: 30px; padding: 0 12px; background: none; border: 1px solid var(--line-2); color: var(--fg); font-size: 10.5px; letter-spacing: .1em; cursor: pointer; }
+.tbl .acts button:hover { border-color: var(--fg); }
+.st { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--line-2); font-size: 10.5px; letter-spacing: .1em; white-space: nowrap; }
+.st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); }
+.st.sealed::before { background: var(--fg); } .st.filled { border-color: var(--gold); color: var(--gold-2); } .st.filled::before { background: var(--gold-2); }
+.st.revealed { border-color: rgba(194, 58, 50, .6); color: #e7b3ab; } .st.revealed::before { background: var(--red-2); }
+.st.cancelled, .st.expired { color: var(--fg-3); }
+.empty { text-align: center; padding: 44px 18px; border: 1px dashed var(--line-2); }
+.empty p { color: var(--fg-2); font-family: var(--sans); font-size: 14px; margin: 0 0 16px; }
+.kv { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0; font-size: 12px; }
+.kv dt, .kv dd { padding: 10px 0; border-top: 1px solid var(--line); margin: 0; }
+.kv dt { color: var(--fg-3); font-size: 10.5px; letter-spacing: .12em; }
+.kv dd { word-break: break-all; font-variant-numeric: tabular-nums; }
+.klog { list-style: none; margin: 0; padding: 0; font-size: 11.5px; max-height: 340px; overflow: auto; }
+.klog li { display: grid; grid-template-columns: 80px 50px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--fg-2); }
+.klog .f { color: var(--gold-2); }
+/* tooltips on crypto words */
+.tip { border-bottom: 1px dotted var(--fg-3); cursor: help; position: relative; }
+.tip:hover::after, .tip:focus-visible::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 40; width: max-content; max-width: 280px; padding: 10px 12px; background: #0f0e0d; border: 1px solid var(--line-2); color: var(--fg); font-family: var(--sans); font-size: 12.5px; line-height: 1.45; letter-spacing: 0; text-transform: none; font-style: normal; font-weight: 400; white-space: normal; pointer-events: none; }
+/* dialog + toasts */
+dialog { background: #121110; color: var(--fg); border: 1px solid var(--line-2); padding: 24px; max-width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(5, 5, 5, .66); backdrop-filter: blur(2px); }
+dialog h2 { font-size: 34px; margin-bottom: 10px; }
+dialog p { font-family: var(--sans); font-size: 14px; color: var(--fg-2); margin: 0 0 20px; }
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.toast { padding: 12px 14px; background: #121110; border: 1px solid var(--line-2); border-left: 2px solid var(--gold); font-size: 12px; line-height: 1.5; animation: tin 260ms var(--ease) both; }
+.toast.err { border-left-color: var(--red-2); }
+@keyframes tin { from { opacity: 0; transform: translateY(8px); } }
+.mtabs { display: none; }
+@media (max-width: 1100px) { .stats { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .pill { white-space: normal; height: auto; min-height: 30px; padding: 5px 10px; line-height: 1.4; }
+  .pill.net { min-height: 46px; width: 100%; }
+  .side { display: none; }
+  .mtabs { display: grid; grid-template-columns: repeat(7, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(15, 14, 13, .96); border-top: 1px solid var(--line-2); padding-bottom: env(safe-area-inset-bottom); }
+  .mtabs a { display: grid; justify-items: center; gap: 3px; padding: 8px 2px 9px; text-decoration: none; color: var(--fg-3); font-size: 8.5px; letter-spacing: .06em; }
+  .mtabs svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.4; }
+  .mtabs a[aria-current="page"] { color: var(--fg); } .mtabs a[aria-current="page"] svg { stroke: var(--gold-2); }
+  .view { padding-bottom: 110px; }
+  .top { position: static; } .top .grow { display: none; }
+  /* fixed rows on phones: the session address and balance arrive after first paint and used to re-wrap the bar,
+     pushing the whole view down (CLS 0.27). net | session + clock | balance, each row a fixed height. */
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .top .pill.net { grid-column: 1 / -1; }
+  .top .pill.bal { grid-column: 1 / -1; order: 5; }
+  .top .pill:not(.net) { white-space: nowrap; height: 30px; min-height: 0; min-width: 0; overflow: hidden; }
+  .top .pill:not(.net) > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .setgrid, .split { grid-template-columns: 1fr; }
+  .tbl.cards thead { display: none; }
+  .tbl.cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .tbl.cards td { border: 0; padding: 0; }
+  .tbl.cards td.wide { grid-column: 1 / -1; }
+  .tbl.cards .acts { justify-content: flex-start; }
+  .kv { grid-template-columns: 1fr; } .kv dd { border-top: 0; padding-top: 0; }
+  .toasts { bottom: 76px; }
+}
+@media (max-width: 480px) { .stats { gap: 8px; } .stat { padding: 14px; } .feed li { grid-template-columns: 64px 28px minmax(0, 1fr); } .feed li > span:last-child { display: none; } .grid { grid-template-columns: 1fr 1fr; } .tcard > button.pick { padding: 12px; grid-template-columns: 32px minmax(0, 1fr); } }
+</style>
+</head>
+<body class="dash">
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ov" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5.5" height="5.5"/><rect x="9" y="1.5" width="5.5" height="5.5"/><rect x="1.5" y="9" width="5.5" height="5.5"/><rect x="9" y="9" width="5.5" height="5.5"/></symbol>
+  <symbol id="i-seal" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8 3.4-3.6"/></symbol>
+  <symbol id="i-my" viewBox="0 0 16 16"><path d="M2 3.5h12M2 8h12M2 12.5h7"/></symbol>
+  <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 2.5h4.5a1.5 1.5 0 011.5 1.5v9.5a1 1 0 00-1-1H2.5zM13.5 2.5H9a1 1 0 00-.5 1.5M13.5 2.5v10H9.5a1 1 0 00-1 1"/></symbol>
+  <symbol id="i-fill" viewBox="0 0 16 16"><path d="M2 12l4-4 3 2.5L14 4"/><path d="M10.5 4H14v3.5"/></symbol>
+  <symbol id="i-res" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5.5" ry="2"/><path d="M2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></symbol>
+  <symbol id="i-ver" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.6-5.5 6.8-3.2-1.2-5.5-3.5-5.5-6.8V3.5z"/><path d="M5.6 8l1.7 1.7L10.6 6.3"/></symbol>
+</svg>
+<div class="shell">
+  <aside class="side" aria-label="App">
+    <a class="brand" href="/" aria-label="Obsign home"><img class="mark" src="/brand/logo-mark-white.svg" width="22" height="22" alt="">Obsign <small>App</small></a>
+    <nav aria-label="Dashboard">
+      <a class="nv" href="#overview" data-v="overview"><svg><use href="#i-ov"/></svg>Overview</a>
+      <a class="nv" href="#seal" data-v="seal"><svg><use href="#i-seal"/></svg>Seal an order</a>
+      <a class="nv" href="#orders" data-v="orders"><svg><use href="#i-my"/></svg>My orders<span class="count" data-k="nMine"></span></a>
+      <a class="nv" href="#book" data-v="book"><svg><use href="#i-book"/></svg>Sealed book<span class="count" data-k="nAll"></span></a>
+      <a class="nv" href="#fills" data-v="fills"><svg><use href="#i-fill"/></svg>Fills<span class="count" data-k="nFills"></span></a>
+      <a class="nv" href="#reserve" data-v="reserve"><svg><use href="#i-res"/></svg>Reserve</a>
+      <a class="nv" href="#verify" data-v="verify"><svg><use href="#i-ver"/></svg>Verify</a>
+    </nav>
+    <div class="foot"><a href="/">Back to the site</a><a href="/docs">Docs</a><a href="/status">Status</a><span>Fill alerts on Telegram: planned</span></div>
+  </aside>
+
+  <div class="mainc">
+    <header class="top" aria-label="Session">
+      <span class="pill net" title="Every write goes to a local anvil fork of Robinhood Chain, never to mainnet"><span data-k="netPill">Local fork of Robinhood Chain</span></span>
+      <span class="pill" title="A throwaway account made in this browser. It exists only on the local fork."><span>Session <span data-k="acctShort">-</span></span><button type="button" id="copy-acct" aria-label="Copy session address">Copy</button></span>
+      <span class="grow"></span>
+      <span class="pill bal" aria-live="polite"><span data-k="balTop">Balance -</span></span>
+      <span class="pill">UTC <span data-k="clock">--:--:--</span></span>
+    </header>
+
+    <main id="main">
+      <!-- ============================================================ OVERVIEW -->
+      <section class="view" id="v-overview" data-view="overview" aria-labelledby="h-ov">
+        <div class="vh"><div><h1 id="h-ov">Overview</h1><p>Your session on a local fork of Robinhood Chain. Prices come from the real stock-token pools; every order and balance here lives only on the fork.</p></div><span class="demo-note">Local fork demo</span></div>
+        <div class="stats">
+          <div class="card stat"><span class="k"><span>Your balance</span><span>fork</span></span><b data-k="sBal">-</b><small data-k="sBalSub">deposited in the contract</small></div>
+          <div class="card stat"><span class="k"><span>Open sealed orders</span><span>you</span></span><b data-k="sOpen">-</b><small data-k="sOpenSub">waiting for the limit</small></div>
+          <div class="card stat"><span class="k"><span>Filled</span><span>you</span></span><b data-k="sFilled">-</b><small data-k="sFilledSub">through the real pools</small></div>
+          <div class="card stat"><span class="k"><span>Fees to the reserve</span><span>all fills</span></span><b data-k="sFees">-</b><small data-k="sFeesSub">10 bps of every fill</small></div>
+        </div>
+        <div class="callout" id="first">
+          <div><h2>Seal your first order</h2><p>Pick a stock token, set a limit, and seal it in this browser. The chain only ever sees a <span class="tip" tabindex="0" data-tip="A 32-byte hash of your order terms plus a random salt. The contract can check terms against it, but nobody can read the terms from it.">commitment</span> and 1,449 encrypted bytes.</p></div>
+          <a class="btn" href="#seal">Seal an order</a>
+        </div>
+        <div class="two">
+          <div class="card"><h2>Recent activity <small>time in UTC</small></h2><ul class="feed" id="feed"><li><span class="dim">Reading the fork…</span></li></ul></div>
+          <div class="card"><h2>Top stock tokens <small>by pool liquidity, live</small></h2><table class="toks"><tbody id="top-toks"><tr><td class="dim">Reading the pools…</td></tr></tbody></table><p class="fig">Logos belong to their owners and only identify the stock.</p></div>
+        </div>
+      </section>
+
+      <!-- ============================================================ SEAL WIZARD -->
+      <section class="view" id="v-seal" data-view="seal" aria-labelledby="h-seal" hidden>
+        <div class="vh"><div><h1 id="h-seal">Seal an order</h1><p>Three steps. The terms are encrypted in this browser before anything leaves the page.</p></div><span class="demo-note">Local fork demo</span></div>
+        <div class="prog" aria-label="Progress">
+          <ol><li data-s="1"><span>1</span>Pick a stock</li><li data-s="2"><span>2</span>Set the order</li><li data-s="3"><span>3</span>Review &amp; seal</li></ol>
+          <div class="track" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Step"><i></i></div>
+        </div>
+
+        <div class="step" data-step="1">
+          <div class="find">
+            <label class="sr" for="q-tok">Search stock tokens</label>
+            <input id="q-tok" type="search" placeholder="Search a ticker or a company, e.g. NVDA" autocomplete="off">
+            <button class="chip" type="button" id="fav-only" aria-pressed="false">Favourites</button>
+          </div>
+          <div class="grid" id="tok-grid" role="list"></div>
+          <p class="fig" data-k="gridNote">Live pool prices in USDG, read from Robinhood Chain.</p>
+        </div>
+
+        <div class="step" data-step="2" hidden>
+          <div class="picked" id="picked"></div>
+          <div class="tabs" role="tablist" aria-label="Order type">
+            <button role="tab" type="button" data-k2="0" aria-selected="true">Buy</button>
+            <button role="tab" type="button" data-k2="1" aria-selected="false">Sell</button>
+            <button role="tab" type="button" data-k2="2" aria-selected="false">Take-profit</button>
+          </div>
+          <div class="setgrid">
+            <div>
+              <div class="fld">
+                <label for="size"><span data-k="sizeLab">Size, USDG</span><span data-k="sizeAlt"></span></label>
+                <input class="in" id="size" inputmode="decimal" autocomplete="off" value="500">
+                <input type="range" id="size-r" min="0" max="5000" step="10" value="500" aria-label="Size slider">
+                <div class="quick" id="size-q"></div>
+              </div>
+              <div class="fld">
+                <label for="limit"><span data-k="limLab">Limit price, USDG</span><span data-k="limAlt"></span></label>
+                <input class="in" id="limit" inputmode="decimal" autocomplete="off">
+                <div class="quick" id="lim-q"></div>
+              </div>
+              <div class="fld">
+                <span class="lab" id="exp-lab">Expires</span>
+                <div class="quick" role="radiogroup" aria-labelledby="exp-lab" id="exp-q">
+                  <button class="chip" type="button" role="radio" data-exp="86400" aria-checked="false">1 d</button>
+                  <button class="chip on" type="button" role="radio" data-exp="604800" aria-checked="true">7 d</button>
+                  <button class="chip" type="button" role="radio" data-exp="2592000" aria-checked="false">30 d</button>
+                </div>
+              </div>
+              <p class="dim" style="font-size:11px;margin:0">Stop-loss: planned (it needs a price oracle).</p>
+            </div>
+            <div>
+              <div class="chart"><svg id="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Price chart with your limit line"></svg><div class="cap"><span data-k="chartCap">Reading real swaps…</span><span data-k="chartLim"></span></div></div>
+              <p class="sentence" id="sentence" aria-live="polite">-</p>
+              <div class="qline" id="qline" aria-live="polite">Reading the live pool quote…</div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn ghost" type="button" data-go="1">Back</button><button class="btn" type="button" id="to-review">Review</button><span class="warn" id="err2" role="alert"></span></div>
+        </div>
+
+        <div class="step" data-step="3" hidden>
+          <div id="review">
+            <p class="sentence" data-k="sentence3">-</p>
+            <div class="split">
+              <div class="card pub"><h2>Goes on-chain <small>anyone can read it</small></h2><ul id="pub-list"></ul></div>
+              <div class="card priv"><h2>Stays private <small>sealed until the fill</small></h2><ul id="priv-list"></ul></div>
+            </div>
+            <div class="split">
+              <div class="card"><h2>Costs <small>measured on the fork</small></h2><ul id="cost-list"></ul></div>
+              <div class="card"><h2>Who can open it</h2><ul><li><span><span class="tip" tabindex="0" data-tip="The keeper is the service that holds the decryption key, watches the pool and submits the fill. It can fill at your terms or wait. It cannot change price, size or recipient.">Keeper</span> key</span><span data-k="kFp">-</span></li><li><span><span class="tip" tabindex="0" data-tip="ML-KEM-768 is the NIST post-quantum key encapsulation standard (FIPS 203). It is combined with X25519, so the seal holds if either one holds.">ML-KEM-768</span> + X25519</span><span>hybrid</span></li><li><span>You</span><span>cancel or reveal anytime</span></li></ul></div>
+            </div>
+            <div class="scramble" id="scr" aria-live="polite"></div>
+            <ol class="plist" id="plist"></ol>
+            <div class="actions"><button class="btn ghost" type="button" data-go="2" id="back3">Back</button><button class="btn" type="button" id="seal-go">Seal order</button><span class="warn" id="err3" role="alert"></span></div>
+          </div>
+          <div class="done-box" id="done" hidden>
+            <h2>Sealed</h2>
+            <p class="sentence" data-k="doneLine" style="font-size:22px">-</p>
+            <ol>
+              <li>It shows in the Sealed book as an owner, a commitment and 1,449 opaque bytes.</li>
+              <li>The keeper opens it and watches the live pool. When the quote meets your limit, it fills through the real pool.</li>
+              <li>Until then you can cancel it, or reveal it so any keeper can fill it.</li>
+            </ol>
+            <div class="actions"><a class="btn" href="#orders">View my orders</a><button class="btn ghost" type="button" id="again">Seal another</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ MY ORDERS -->
+      <section class="view" id="v-orders" data-view="orders" aria-labelledby="h-my" hidden>
+        <div class="vh"><div><h1 id="h-my">My orders</h1><p>Your orders on the fork. The terms are decrypted only in this browser, from its own storage; the chain still shows opaque bytes.</p></div><span class="demo-note">Local fork demo</span></div>
+        <div id="my-wrap"></div>
+      </section>
+
+      <!-- ============================================================ SEALED BOOK -->
+      <section class="view" id="v-book" data-view="book" aria-labelledby="h-bk" hidden>
+        <div class="vh"><div><h1 id="h-bk">Sealed book</h1><p>Every order on the fork, exactly as the chain shows it: an owner, a <span class="tip" tabindex="0" data-tip="A 32-byte hash of the terms plus a salt. The contract fills only terms that hash to it.">commitment</span>, the size of the ciphertext and a status. No prices, no sizes.</p></div><span class="demo-note">Local fork demo</span></div>
+        <table class="tbl cards"><thead><tr><th scope="col">#</th><th scope="col">Owner</th><th scope="col">Commitment</th><th scope="col" class="r">Ciphertext</th><th scope="col">Placed, UTC</th><th scope="col">Status</th></tr></thead><tbody id="book-rows"><tr><td colspan="6" class="dim">Reading the fork…</td></tr></tbody></table>
+      </section>
+
+      <!-- ============================================================ FILLS -->
+      <section class="view" id="v-fills" data-view="fills" aria-labelledby="h-fl" hidden>
+        <div class="vh"><div><h1 id="h-fl">Fills</h1><p>A fill makes the order public: the swap amounts are in the Filled event. Each one went through a real stock-token pool on the fork.</p></div><span class="demo-note">Local fork demo</span></div>
+        <div id="fill-wrap"></div>
+        <div class="card" style="margin-top:14px"><h2>Keeper log <small>public decisions only: order id and action</small></h2><ol class="klog" id="klog"><li><span>-</span><span></span><span>waiting for the first keeper pass</span></li></ol></div>
+      </section>
+
+      <!-- ============================================================ RESERVE -->
+      <section class="view" id="v-reserve" data-view="reserve" aria-labelledby="h-rs" hidden>
+        <div class="vh"><div><h1 id="h-rs">Reserve</h1><p><!--@token-->10 bps of every fill goes to the Reserve contract. It will buy back and burn $OBSIGN: planned until the contracts are live.<!--@else-->10 bps of every fill goes to the Reserve contract. What the reserve does with it is announced at launch.<!--@/token--></p></div><span class="demo-note">Local fork demo</span></div>
+        <div class="two">
+          <div class="card"><h2>Fees received <small>from the Filled events</small></h2><ul class="feed" id="fee-list"></ul></div>
+          <div class="card"><h2>Contract</h2><dl class="kv" id="res-kv"></dl></div>
+        </div>
+      </section>
+
+      <!-- ============================================================ VERIFY -->
+      <section class="view" id="v-verify" data-view="verify" aria-labelledby="h-vf" hidden>
+        <div class="vh"><div><h1 id="h-vf">Verify</h1><p>Do not take the dashboard's word for it. Every number below links to its source on the verify page.</p></div><a class="btn ghost" href="/verify">Open the verify page</a></div>
+        <div class="stats">
+          <a class="card stat" href="/verify#forge" style="text-decoration:none"><span class="k"><span>Contract tests</span></span><b data-k="vForge">-</b><small>forge, incl. fork tests on real pools</small></a>
+          <a class="card stat" href="/verify#npm" style="text-decoration:none"><span class="k"><span>Node tests</span></span><b data-k="vNpm">-</b><small>seal, commitment, keeper, NIST vectors</small></a>
+          <a class="card stat" href="/verify#seal" style="text-decoration:none"><span class="k"><span>Per sealed order</span></span><b>1,449 B</b><small>ML-KEM ct 1,088 + X25519 32 + AEAD</small></a>
+          <a class="card stat" href="/verify#bytes" style="text-decoration:none"><span class="k"><span>Change one byte</span></span><b>reverts</b><small>the contract refuses changed terms</small></a>
+        </div>
+        <div class="card"><h2>This session</h2><dl class="kv" id="ver-kv"></dl></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mtabs" aria-label="Dashboard">
+    <a href="#overview" data-v="overview"><svg><use href="#i-ov"/></svg>Home</a>
+    <a href="#seal" data-v="seal"><svg><use href="#i-seal"/></svg>Seal</a>
+    <a href="#orders" data-v="orders"><svg><use href="#i-my"/></svg>Mine</a>
+    <a href="#book" data-v="book"><svg><use href="#i-book"/></svg>Book</a>
+    <a href="#fills" data-v="fills"><svg><use href="#i-fill"/></svg>Fills</a>
+    <a href="#reserve" data-v="reserve"><svg><use href="#i-res"/></svg>Reserve</a>
+    <a href="#verify" data-v="verify"><svg><use href="#i-ver"/></svg>Verify</a>
+  </nav>
+</div>
+
+<dialog id="confirm" aria-labelledby="dlg-h"><h2 id="dlg-h">Confirm</h2><p id="dlg-p"></p><div class="actions"><button class="btn ghost" type="button" value="no" id="dlg-no">Keep it</button><button class="btn" type="button" id="dlg-yes">Confirm</button></div></dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<!--BOOT-->
+<script type="module" src="/js/page-app.js"></script>
+</body>
+</html>

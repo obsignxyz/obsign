@@ -1,0 +1,30 @@
+{
+  "seal-detail.jpg": {
+    "size": 356985,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "vortex.jpg": {
+    "size": 386266,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "plate-1.jpg": {
+    "size": 177343,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "plate-2.jpg": {
+    "size": 177930,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "plate-3.jpg": {
+    "size": 172858,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "plate-4.jpg": {
+    "size": 185118,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  },
+  "hero-mask-cut.png": {
+    "size": 172281,
+    "note": "procedural placeholder (scripts/placeholders.mjs); replace with the real image, same name"
+  }
+}

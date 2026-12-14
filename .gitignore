@@ -1,0 +1,10 @@
+node_modules/
+contracts/out/
+contracts/cache/
+data/keeper-key.json
+data/keeper-private.log
+data/fork-deploy.json
+data/*.log
+.env
+shots/lh/*.json
+contracts/lib/

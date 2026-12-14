@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--@head-->
+<title>Show nothing until it fills: the Obsign manifesto</title>
+<meta name="description" content="Why an order should stay sealed until the moment it fills, and why the seal has to outlive the computers we have today.">
+<meta property="og:title" content="Show nothing until it fills">
+<!--@css-->
+<style>
+.mani-head { position: relative; min-height: min(86svh, 820px); display: grid; align-items: end; overflow: hidden; border-bottom: 1px solid var(--line); }
+.mani-head img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; filter: brightness(.7); }
+.mani-head .wrap { position: relative; z-index: 2; padding-bottom: 48px; }
+.mani-head .lbl { display: flex; justify-content: space-between; border-top: 1px solid var(--line-2); padding-top: 12px; margin-top: 28px; color: var(--fg-2); }
+.mani-head h1 { font-size: clamp(64px, 11vw, 190px); max-width: 12ch; }
+.mani { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; padding: clamp(64px, 8vw, 120px) 0 120px; }
+.mani .body { max-width: 64ch; }
+.mani p { font-size: clamp(15px, 1.25vw, 18px); line-height: 1.7; color: var(--fg-2); margin: 0 0 1.3em; }
+.mani p strong { color: var(--fg); font-weight: 500; }
+.mani .sign { display: flex; align-items: center; gap: 16px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-3); letter-spacing: .12em; }
+@media (max-width: 760px) { .mani { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<!--@nav-->
+<main id="main">
+  <header class="mani-head grain">
+    <picture><source type="image/avif" srcset="/img/o/plate-4-480.avif 480w, /img/o/plate-4-770.avif 770w" sizes="(max-width: 900px) 92vw, 420px"><img src="/img/o/plate-4-770.webp" srcset="/img/o/plate-4-480.webp 480w, /img/o/plate-4-770.webp 770w" sizes="(max-width: 900px) 92vw, 420px" width="770" height="770" alt="A thin trail of light crossing a dark room" decoding="async"></picture>
+    <div class="wrap">
+      <h1>Show nothing until it fills</h1>
+      <div class="lbl"><span>Manifesto</span><span>300 words</span><span>December 2026</span></div>
+    </div>
+  </header>
+  <article class="wrap mani">
+    <span class="lbl">(01) The promise</span>
+    <div class="body">
+    <p>A limit order is a promise you make to yourself: buy at this price, sell at that one, and not before. On a public chain, that promise is posted where everyone can read it. The size, the price and the wallet sit in plain view for days, and the people who read the book for a living treat it as a map of where to push.</p>
+    <p>Most of the cost never shows on a receipt. Your order gets filled a little worse, or it does not fill at all because someone stepped in front of it. A stop gets hunted. The level you chose quietly becomes the level someone else trades against.</p>
+    <p><strong>We think an order should say nothing until it fills.</strong> Before that, the chain should hold proof that an order exists and nothing more: who placed it, a commitment to its terms, and sealed bytes. When the price arrives, the terms open and the contract checks they are exactly the ones you sealed. One changed byte and it refuses.</p>
+    <p>The seal has to last. Anything posted on a chain is stored forever, and the encryption that protects it today will not hold against a large quantum computer. So we seal with ML-KEM, the post-quantum standard NIST published in 2024, combined with X25519. An order that expired years ago should still give nothing away.</p>
+    <p>We also say plainly what still shows. A deposit shows its token and amount. A fill is public, as every trade is. Your wallet still signs with ECDSA. The keeper reads your terms in order to fill them. We would rather name each of these than pretend the whole thing is invisible.</p>
+    <p>Seal it, let it wait, and let it be read only once it has filled.</p>
+    <div class="sign"><img class="mark" src="/brand/logo-mark-white.svg" width="22" height="22" alt=""><span>Obsign, December 2026</span></div>
+    </div>
+  </article>
+</main>
+<!--@foot-->
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Obsign",
+  "ticker": "OBSIGN",
+  "domain": "obsign.xyz",
+  "x": "obsign",
+  "x_alt": "obsignxyz",
+  "tagline": "Seal the order. Show nothing until it fills.",
+  "one_liner": "Sealed limit and take-profit orders for Robinhood stock tokens: your price and size stay encrypted with post-quantum ML-KEM until the order fills, and the contract only executes the exact terms you committed to.",
+  "pons_description": "Sealed limit orders for Robinhood stock tokens. Price and size stay encrypted with post-quantum ML-KEM until the fill, and the contract only executes the terms you committed to. Cancel or reveal anytime.",
+  "root": "Latin obsignare: to seal a document so nobody reads it before its time",
+  "chain": "Robinhood Chain",
+  "launched": false,
+  "ca": "",
+  "pons": "",
+  "fee": "10 bps on each fill goes to a reserve that buys back and burns $OBSIGN (planned until the contracts are live)",
+  "github": "https://github.com/obsignxyz/obsign"
+}

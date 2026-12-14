@@ -1,0 +1,28 @@
+<footer class="foot">
+  <div class="wrap">
+    <p class="word" aria-hidden="true">Obsign</p>
+    <div class="about">
+      <p style="margin:0;max-width:48ch">From the Latin obsignare: to seal a document so nobody reads it before its time. Sealed limit and take-profit orders for Robinhood Chain stock tokens.</p>
+      <p class="dim" style="margin:14px 0 0">Contracts run on a local fork of Robinhood Chain for now. All times UTC.</p>
+    </div>
+    <nav aria-label="Product"><a href="/app">App</a><a href="/verify">Verify</a><a href="/docs">Docs</a><a href="/status">Status</a><a href="/manifesto">Manifesto</a></nav>
+    <nav aria-label="Elsewhere"><a href="https://github.com/obsignxyz/obsign" rel="noopener">GitHub</a><a href="https://x.com/obsign" rel="noopener">X @obsign</a><a href="/docs#limits">Known limits</a><span class="dim" style="display:block;padding:4px 0">Fill alerts on Telegram: planned</span></nav>
+    <div class="legal"><span class="lm"><img class="mark" src="/brand/logo-mark-white.svg" width="20" height="20" alt="">obsign.xyz</span><!--@token--><span>$OBSIGN <span data-ca>CA soon</span></span><!--@/token--><span>Robinhood Chain</span></div>
+  </div>
+</footer>
+<script>
+<!--@token-->const TOKEN = { ca: "{{ca}}", pons: "{{pons}}" };
+<!--@/token-->(() => {
+<!--@token-->  const ca = TOKEN.ca;
+  if (ca) {
+    document.querySelectorAll("[data-ca]").forEach((e) => (e.textContent = ca.slice(0, 6) + "..." + ca.slice(-4)));
+    const b = document.getElementById("lb-copy");
+    if (b) { b.disabled = false; b.onclick = () => navigator.clipboard.writeText(ca).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400); }); }
+    if (TOKEN.pons) document.querySelectorAll("[data-buy]").forEach((a) => (a.href = TOKEN.pons));
+  }
+<!--@/token-->  const here = location.pathname.replace(/\/$/, "") || "/";
+  document.querySelectorAll("[data-nav]").forEach((a) => a.dataset.nav === here && a.setAttribute("aria-current", "page"));
+  const m = document.querySelector(".menu-btn"), s = document.getElementById("nav-sheet");
+  if (m) m.onclick = () => { const o = s.classList.toggle("open"); m.setAttribute("aria-expanded", String(o)); };
+})();
+</script>
