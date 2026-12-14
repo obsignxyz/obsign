@@ -34,8 +34,8 @@ To start from a clean fork, stop the server, stop anvil on :5491 and delete `dat
 ## Tests
 
 ```bash
-npm test                                     # 25 Node tests: seal round-trip and tamper, commitment vector shared
-                                             # with Solidity, keeper decisions, pool math, NIST ML-KEM-768 vectors
+npm test                                     # 29 Node tests: seal round-trip and tamper, commitment vector shared
+                                             # with Solidity, keeper decisions, pool math, NIST ML-KEM-768 vectors, admin settings
 cd contracts && forge test -vv               # 19 unit tests (mock pools); the 7 fork tests skip without FORK_RPC
 FORK_RPC=http://127.0.0.1:5492 forge test --gas-report   # + 7 tests against the real NVDA and TSLA pools
 ```
@@ -51,6 +51,19 @@ npm run wow        # motion/3D checklist score
 npm run lh         # Lighthouse, desktop and mobile, every page (outputs in shots/lh/)
 npm run build      # web-src/ -> web/
 ```
+
+## Admin panel
+
+`/admin` (not linked, noindex) holds the launch settings: token CA, buy URL and a **Launched** switch. Log in once per
+session (12 h, HttpOnly SameSite=Strict cookie); saves after that need no password. While Launched is off, the site
+shows no ticker, CA or buy button anywhere. Switching it on serves `web-launched/` (built by `npm run build` with
+placeholders) with the saved values swapped in, so launch day needs no rebuild or redeploy.
+
+```bash
+node scripts/admin-hash.mjs '<password>'   # prints ADMIN_HASH and SESSION_SECRET for .env
+```
+
+Without both variables the panel stays locked. Settings are saved to `CONFIG_PATH` (default `data/site.json`).
 
 ## Layout
 

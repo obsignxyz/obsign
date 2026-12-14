@@ -15,10 +15,14 @@ import { seedDemo } from "./server/demo.mjs";
 import { priceSeries } from "./server/history.mjs";
 
 loadEnv();
+// after loadEnv: the admin module reads its secrets when it loads
+const { handleAdmin, siteConfig, tokenLive, LAUNCH_PLACEHOLDER } = await import("./server/admin.mjs");
 const PORT = +(process.env.PORT || 5490);
 const HOST = process.env.HOST || "127.0.0.1";
 const ROOT = fork.ROOT;
 const WEB = path.join(ROOT, "web");
+// the same pages built with the token UI on and placeholder CA / buy URL (npm run build); used once the admin sets launched
+const WEB_LAUNCHED = path.join(ROOT, "web-launched");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".avif": "image/avif", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".glsl": "text/plain" };
 const PAGES = { "/": "index.html", "/app": "app.html", "/verify": "verify.html", "/docs": "docs.html", "/status": "status.html", "/manifesto": "manifesto.html" };
 const RPC_METHODS = new Set(["eth_call", "eth_blockNumber", "eth_chainId", "eth_getBlockByNumber", "eth_getCode"]);
@@ -140,6 +144,7 @@ async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname.replace(/\/+$/, "") || "/";
   try {
+    if (await handleAdmin(req, res, p)) return;
     if (p === "/rpc") {
       if (req.method !== "POST") return json(req, res, { error: "POST only" }, 405);
       const raw = JSON.stringify(await body(req));
@@ -187,13 +192,23 @@ async function handle(req, res) {
     const page = PAGES[p];
     let rel;
     try { rel = decodeURIComponent(p); } catch { rel = "/__bad__"; }
-    const file = page ? path.join(WEB, page) : path.join(WEB, rel);
-    if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      const nf = path.join(WEB, "404.html");
-      return send(req, res, 404, fs.existsSync(nf) ? fs.readFileSync(nf, "utf8").replace("<!--BOOT-->", bootTag()) : "not found", "text/html; charset=utf-8");
+    const cfg = siteConfig();
+    const launched = tokenLive(cfg) && fs.existsSync(WEB_LAUNCHED);
+    const html = (f) => {
+      const text = fs.readFileSync(f, "utf8").replace("<!--BOOT-->", bootTag());
+      return launched ? text.replaceAll(LAUNCH_PLACEHOLDER.ca, cfg.ca).replaceAll(LAUNCH_PLACEHOLDER.buy, cfg.buyUrl) : text;
+    };
+    // pages and their scripts come from the launched build once launched; everything else (img, fonts, brand) from web/.
+    // A script missing from the active build falls back to the other one, so a page cached across the switch still loads.
+    const trees = launched ? [WEB_LAUNCHED, WEB] : [WEB, WEB_LAUNCHED];
+    const fromTree = (base) => (page ? path.join(base, page) : /\.html$|^\/(js)\//.test(rel) ? path.join(base, rel) : path.join(WEB, rel));
+    const file = trees.map(fromTree).find((f) => (f.startsWith(WEB + path.sep) || f.startsWith(WEB_LAUNCHED + path.sep)) && fs.existsSync(f) && !fs.statSync(f).isDirectory());
+    if (!file) {
+      const nf = path.join(trees[0], "404.html");
+      return send(req, res, 404, fs.existsSync(nf) ? html(nf) : "not found", "text/html; charset=utf-8");
     }
     const ext = path.extname(file);
-    if (ext === ".html") return send(req, res, 200, fs.readFileSync(file, "utf8").replace("<!--BOOT-->", bootTag()), TYPES[".html"]);
+    if (ext === ".html") return send(req, res, 200, html(file), TYPES[".html"]);
     const immutable = /\/(fonts|img)\//.test(file.replace(/\\/g, "/"));
     return send(req, res, 200, fs.readFileSync(file), TYPES[ext] || "application/octet-stream", immutable ? "public, max-age=31536000, immutable" : "public, max-age=60");
   } catch (e) {

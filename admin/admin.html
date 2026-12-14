@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Obsign admin</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <img src="/brand/logo-mark-white.svg" alt="" width="26" height="26">
+    <h1>Obsign admin</h1>
+    <button id="logout" class="ghost" type="button" hidden>Log out</button>
+  </header>
+
+  <section id="login" class="card" hidden>
+    <h2>Log in</h2>
+    <p class="mute">One password per session. Edits after this save without asking again (session lasts 12 hours).</p>
+    <form id="login-form" autocomplete="on">
+      <label for="pw">Password</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      <button type="submit">Log in</button>
+      <p id="login-msg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section id="editor" class="card" hidden>
+    <h2>Launch settings</h2>
+    <p class="mute">Saved on the server and live on the site within a few seconds (no redeploy). While "Launched" is off the site shows no ticker, CA or buy button anywhere.</p>
+    <p id="state" class="state"></p>
+    <form id="cfg-form" novalidate>
+      <label for="ca">Token contract address (CA)</label>
+      <input id="ca" name="ca" placeholder="0x... (40 hex characters) or empty" spellcheck="false" autocomplete="off" maxlength="42">
+
+      <label for="buyUrl">Buy URL (Pons / LOCKEY)</label>
+      <input id="buyUrl" name="buyUrl" type="url" placeholder="https://..." spellcheck="false" autocomplete="off">
+
+      <fieldset>
+        <legend>Switch on only when true</legend>
+        <label class="check"><input type="checkbox" name="launched"> Launched: show $OBSIGN, the CA and the buy button on the site</label>
+      </fieldset>
+
+      <button type="submit">Save</button>
+      <p id="cfg-msg" class="msg" role="status"></p>
+      <p id="updated" class="mute small"></p>
+    </form>
+  </section>
+</main>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

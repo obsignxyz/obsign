@@ -8,3 +8,4 @@ data/*.log
 .env
 shots/lh/*.json
 contracts/lib/
+web-launched/

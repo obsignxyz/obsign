@@ -18,16 +18,25 @@ const CA = process.env.OBSIGN_CA ?? brand.ca ?? "";
 const PONS = process.env.OBSIGN_PONS ?? brand.pons ?? "";
 const LAUNCHED = process.env.OBSIGN_LAUNCHED ? process.env.OBSIGN_LAUNCHED === "1" : brand.launched === true;
 const TOKEN = LAUNCHED && /^0x[0-9a-fA-F]{40}$/.test(CA);
-const gate = (html) => html.replace(/<!--@token-->([\s\S]*?)(?:<!--@else-->([\s\S]*?))?<!--@\/token-->/g, (_, on, off = "") => (TOKEN ? on : off))
-  .replaceAll("{{ca}}", TOKEN ? CA : "").replaceAll("{{pons}}", TOKEN ? PONS : "");
-for (const f of fs.readdirSync(src("pages"))) {
-  let html = fs.readFileSync(src(`pages/${f}`), "utf8");
-  html = html.replace("<!--@head-->", part("head")).replace("<!--@css-->", `<style>${css}</style>`).replace("<!--@nav-->", part("nav")).replace("<!--@foot-->", part("foot"));
-  html = gate(html);
-  if (/<!--@(token|else|\/token)-->/.test(html)) throw new Error(`${f}: unbalanced <!--@token--> block`);
-  fs.writeFileSync(path.join(root, "web", f), html);
+const gate = (html, on, ca, pons) => html.replace(/<!--@token-->([\s\S]*?)(?:<!--@else-->([\s\S]*?))?<!--@\/token-->/g, (_, yes, no = "") => (on ? yes : no))
+  .replaceAll("{{ca}}", on ? ca : "").replaceAll("{{pons}}", on ? pons : "");
+function pages(outDir, on, ca, pons) {
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(src("pages"))) {
+    let html = fs.readFileSync(src(`pages/${f}`), "utf8");
+    html = html.replace("<!--@head-->", part("head")).replace("<!--@css-->", `<style>${css}</style>`).replace("<!--@nav-->", part("nav")).replace("<!--@foot-->", part("foot"));
+    html = gate(html, on, ca, pons);
+    if (/<!--@(token|else|\/token)-->/.test(html)) throw new Error(`${f}: unbalanced <!--@token--> block`);
+    fs.writeFileSync(path.join(outDir, f), html);
+  }
 }
+pages(path.join(root, "web"), TOKEN, CA, PONS);
 console.log(`ticker gate: launched=${LAUNCHED} ca=${CA ? "set" : "empty"} -> token UI ${TOKEN ? "ON" : "OFF (pre-launch)"}`);
+// web-launched/: the same pages and scripts with the token UI on and placeholder CA / buy URL. The admin panel's
+// "launched" switch makes serve.mjs serve these with the saved values swapped in, so launch day needs no rebuild.
+const { LAUNCH_PLACEHOLDER } = await import("../server/admin.mjs");
+fs.rmSync(path.join(root, "web-launched"), { recursive: true, force: true });
+pages(path.join(root, "web-launched"), true, LAUNCH_PLACEHOLDER.ca, LAUNCH_PLACEHOLDER.buy);
 fs.rmSync(path.join(root, "web", "js"), { recursive: true, force: true });
 // images: img/ (the source art, or the placeholders from scripts/placeholders.mjs) -> web/img/, same names
 const imgSrc = path.join(root, "img");
@@ -56,5 +65,7 @@ if (stale.length) {
   await b.close();
 }
 const entries = fs.readdirSync(src("js")).filter((f) => /^(page|worker)-.*\.js$/.test(f)).map((f) => src(`js/${f}`));
-await build({ entryPoints: entries, bundle: true, splitting: true, format: "esm", minify: true, outdir: path.join(root, "web", "js"), entryNames: "[name]", chunkNames: "c-[name]-[hash]", target: "es2022", legalComments: "none", logLevel: "warning", define: { __TOKEN__: String(TOKEN) } });
+const bundle = (outdir, on) => build({ entryPoints: entries, bundle: true, splitting: true, format: "esm", minify: true, outdir, entryNames: "[name]", chunkNames: "c-[name]-[hash]", target: "es2022", legalComments: "none", logLevel: "warning", define: { __TOKEN__: String(on) } });
+await bundle(path.join(root, "web", "js"), TOKEN);
+await bundle(path.join(root, "web-launched", "js"), true);
 console.log("built", fs.readdirSync(path.join(root, "web")).filter((f) => f.endsWith(".html")).join(" "), "|", fs.readdirSync(path.join(root, "web", "js")).map((f) => `${f} ${Math.round(fs.statSync(path.join(root, "web", "js", f)).size / 1024)}k`).join(", "));
